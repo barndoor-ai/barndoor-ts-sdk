@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.46.0
+  version: 2.47.0
 paths:
   /api/registry/v1/servers:
     get:
@@ -11747,6 +11747,18 @@ components:
           type: boolean
         export_type:
           type: string
+        external_id_rotation:
+          description: 'External ID rotation state of an s3 iam_role destination:
+            none (never rotated), pending (a new value is staged and not yet confirmed),
+            awaiting_previous_removal (confirmed; the replaced value may still be
+            in the trust policy), previous_removed (confirmed, and the role was verified
+            to no longer accept the replaced value). Omitted for other destinations.'
+          enum:
+          - none
+          - pending
+          - awaiting_previous_removal
+          - previous_removed
+          type: string
         organization_id:
           type: string
         runtime_status:
@@ -12500,6 +12512,10 @@ components:
           type: string
         external_id:
           type: string
+        external_id_rotated_at:
+          description: When the last external ID rotation was confirmed (RFC 3339).
+            Populated only on destination responses.
+          type: string
         has_credentials:
           type: boolean
         iam_role_arn:
@@ -12516,6 +12532,24 @@ components:
         pending_external_id_issued_at:
           description: When the pending external ID was issued (RFC 3339). Set alongside
             pending_external_id and empty whenever it is.
+          type: string
+        previous_external_id:
+          description: External ID replaced by the last confirmed external ID rotation,
+            while it may still be in the role's trust policy. Remove it from the sts:ExternalId
+            condition; it is cleared once a check confirms the role no longer accepts
+            it. Never used for delivery. Populated only on destination responses;
+            always empty in export list and export responses.
+          type: string
+        previous_external_id_removed_at:
+          description: When Barndoor verified that the role no longer accepts the
+            external ID replaced by the last rotation (RFC 3339). Populated only on
+            destination responses.
+          type: string
+        previous_external_id_role_arn:
+          description: Role ARN the previous external ID belonged to when the rotation
+            that replaced it was confirmed. Barndoor checks the previous value only
+            while the destination still uses this role. Populated only on destination
+            responses.
           type: string
         provider:
           type: string
