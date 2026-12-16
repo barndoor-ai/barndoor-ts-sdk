@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.49.0
+  version: 2.52.1
 paths:
   /api/registry/v1/servers:
     get:
@@ -4573,8 +4573,13 @@ paths:
         '409':
           description: A rule's `rule_id` that is not one of this policy's rules (where
             rule ids are enabled for the organization); target-resource lookup metadata
-            that is unavailable, incomplete, or invalid; or (when catalog SQL controls
-            are enabled for the organization) a rule's `dry_run` that is not a boolean
+            that is unavailable, incomplete, or invalid; a rule naming an `@mcp.*`
+            signal (its `signal_path` or a condition's `path`) that no tool on the
+            server publishes, or that cannot be checked because the tool catalog is
+            unavailable (except a target-resource or typed rule's own signal, which
+            then falls back to the lookup recipe stored for it); or (when catalog
+            SQL controls are enabled for the organization) a rule's `dry_run` that
+            is not a boolean
           content:
             application/json:
               schema:
@@ -4680,8 +4685,13 @@ paths:
         '409':
           description: A rule's `rule_id` that is not one of this policy's rules (where
             rule ids are enabled for the organization); target-resource lookup metadata
-            that is unavailable, incomplete, or invalid; or (when catalog SQL controls
-            are enabled for the organization) a rule's `dry_run` that is not a boolean
+            that is unavailable, incomplete, or invalid; a rule naming an `@mcp.*`
+            signal (its `signal_path` or a condition's `path`) that no tool on the
+            server publishes, or that cannot be checked because the tool catalog is
+            unavailable (except a target-resource or typed rule's own signal, which
+            then falls back to the lookup recipe stored for it); or (when catalog
+            SQL controls are enabled for the organization) a rule's `dry_run` that
+            is not a boolean
           content:
             application/json:
               schema:
@@ -5101,8 +5111,10 @@ paths:
             (`mcp_server_already_assigned`), or the name is taken; or, with `status`:
             `policies_v2_not_enabled` (policy drafts and lifecycle are not enabled
             for the organization), `invalid_status_transition`, `restore_servers_unavailable`,
-            `invalid_policy_rules`; or, editing content, `policy_archived`, or `restore_servers_unavailable`
-            when the update adds a deleted or unregistered MCP server'
+            `activation_rules_unavailable` (every rule named only groups that no longer
+            exist), `invalid_policy_rules`; or, editing content, `policy_archived`,
+            or `restore_servers_unavailable` when the update adds a deleted or unregistered
+            MCP server'
           content:
             application/json:
               schema:
@@ -5216,8 +5228,11 @@ paths:
         in: query
         description: 'Comma-separated: only revisions that changed one of these categories,
 
-          each `NAME`, `STATUS`, `SERVERS`, `RULES`, `ACTIONS`, `SCOPE`, `PROFILES`
-          or `DRY_RUN`.'
+          each `AGENTS`, `MCP_SERVER`, `GROUP_ROLE`, `POLICY_RULES`, `METADATA`,
+
+          `ACTIONS`, `PROFILES` or `DRY_RUN`. Any other code is a 422
+
+          `invalid_query`.'
         required: false
         schema:
           type: string
@@ -5255,7 +5270,8 @@ paths:
                 $ref: '#/components/schemas/DlpErrorResponse'
         '422':
           description: Invalid id, a `limit` below 1 or a `cursor` below 1 (no `code`),
-            or a `limit` or `cursor` that is not a number (`invalid_query`)
+            a `limit` or `cursor` that is not a number, or a `categories` entry that
+            is not a category (`invalid_query`)
           content:
             application/json:
               schema:
@@ -9688,6 +9704,45 @@ components:
             cancelled
 
             rather than an active rule archived.'
+    ArtifactSignature:
+      properties:
+        key_id:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Key Id
+        algorithm:
+          type: string
+          enum:
+          - ML-DSA-65
+          - ML-DSA-87
+          title: Algorithm
+        signature:
+          type: string
+          maxLength: 8192
+          minLength: 1
+          title: Signature
+      additionalProperties: false
+      type: object
+      required:
+      - key_id
+      - algorithm
+      - signature
+      title: ArtifactSignature
+      description: 'One additional signature beside the envelope''s Ed25519 `signature`.
+
+
+        An ML-DSA (FIPS 204) signature over a framed message that binds the
+
+        manifest''s SHA-512 digest to both the envelope''s `key_id` and this entry''s
+
+        `key_id`. The registry checks its shape only and never verifies it;
+
+        barndoor-cli verifies it against the key it trusts for `key_id`, which is
+
+        in the same namespace as the envelope''s. `algorithm` is informational: the
+
+        CLI takes the algorithm from its own trust entry.'
     AttentionTier:
       type: string
       enum:
@@ -12289,6 +12344,21 @@ components:
 
             Null when the route has none, or when its fallback does not serve (switched
             off, or its provider or model is off): that route is in `warnings`.'
+    DeletedMcpServerResponse:
+      type: object
+      description: An MCP server a policy still lists after the server was deleted.
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          description: The server's id, as it appears in `mcp_server_ids`.
+        name:
+          type:
+          - string
+          - 'null'
+          description: The name the registry kept for a soft-deleted server; `null`
+            once the server was purged.
     DeletedResponse:
       type: object
       description: "The acknowledgement every admin `DELETE` returns.\n\nShared by\
@@ -12570,18 +12640,21 @@ components:
           type: array
           items:
             type: string
-          description: 'The parts of the policy this revision changed, each `NAME`,
-            `STATUS`, `SERVERS`, `RULES`, `ACTIONS`, `SCOPE`, `PROFILES` or `DRY_RUN`.
+          description: 'The parts of the policy this revision changed, each `AGENTS`,
 
-            `NAME`, `STATUS` and `SERVERS` are the policy''s name, status and server
+            `MCP_SERVER`, `GROUP_ROLE`, `POLICY_RULES`, `METADATA`, `ACTIONS`,
 
-            list; `RULES` is an added or removed rule or a changed rule label or
+            `PROFILES` or `DRY_RUN`. `METADATA` is the policy''s name or status;
 
-            position; for an edited rule, `ACTIONS` is its action or mask format,
+            `MCP_SERVER` its server list; `POLICY_RULES` an added or removed rule,
 
-            `SCOPE` its runtime boundary, agent scope or principal scope, `PROFILES`
+            or a changed rule label, position or runtime boundary; for an edited
 
-            its detection engines and `DRY_RUN` its dry-run flag.'
+            rule, `AGENTS` is its agent scope, `GROUP_ROLE` its principal (group or
+
+            role) scope, `ACTIONS` its action or mask format, `PROFILES` its
+
+            detection engines and `DRY_RUN` its dry-run flag.'
         change_kind:
           type: string
           description: 'What produced the revision: `RECORDED` (the stored state before
@@ -12595,9 +12668,13 @@ components:
 
             `UPDATED`, `STATUS_CHANGED`, `SERVER_REMOVED` (the registry deleted a
 
-            server the policy listed) or `PROFILE_REMOVED` (a Protection Profile its
+            server the policy listed), `PROFILE_REMOVED` (a Protection Profile its
 
-            rules used was deleted).'
+            rules used was deleted), `AGENT_REMOVED` (the registry deleted an AI
+
+            agent its rules named) or `PRINCIPAL_REMOVED` (an IdP group its rules
+
+            named was deleted).'
         changes:
           type:
           - array
@@ -12611,6 +12688,29 @@ components:
         id:
           type: string
           description: Revision id, a UUID.
+        on_behalf_of:
+          type:
+          - string
+          - 'null'
+          description: 'The user a system cascade acted for, an identifier; `null`
+            unless a
+
+            system cascade (a server, agent, group or Protection Profile delete) wrote
+            the
+
+            revision on a user''s behalf. When set, `revised_by` is the cascade
+
+            system actor; render the author as "System (on behalf of
+
+            `on_behalf_of_name`)".'
+        on_behalf_of_name:
+          type:
+          - string
+          - 'null'
+          description: 'Display name of `on_behalf_of`, as it was when the delete
+            happened;
+
+            `null` when `on_behalf_of` is `null` or no name was known.'
         revised_at:
           type: string
           description: When the revision was saved, an RFC 3339 timestamp.
@@ -12618,8 +12718,17 @@ components:
           type:
           - string
           - 'null'
-          description: Who saved the revision; `null` when no person made the change
-            (for example a `RECORDED` revision).
+          description: 'Who saved the revision: the administrator. For a system-cascade
+            revision
+
+            (`triggered_by` `REGISTRY_SERVER_DELETED`, `REGISTRY_AGENT_DELETED`,
+
+            `GROUP_DELETED` or `PROFILE_DELETED`) it is the
+
+            cascade system actor `00000000-0000-0000-0000-000000001686`; `null` for
+            a
+
+            `RECORDED` revision.'
         revised_by_name:
           type:
           - string
@@ -12644,7 +12753,9 @@ components:
           description: 'What caused the revision: `ADMIN` (an administrator''s save
             through the
 
-            API), `REGISTRY_SERVER_DELETED`, `PROFILE_DELETED` or `SYSTEM`.'
+            API), `REGISTRY_SERVER_DELETED`, `REGISTRY_AGENT_DELETED`, `GROUP_DELETED`,
+
+            `PROFILE_DELETED` or `SYSTEM`.'
         version:
           type: integer
           format: int32
@@ -12669,8 +12780,8 @@ components:
           description: 'Every category changed by a revision after `from_version`
             up to
 
-            `to_version`, each `NAME`, `STATUS`, `SERVERS`, `RULES`, `ACTIONS`, `SCOPE`,
-            `PROFILES` or `DRY_RUN` (see the revision''s `categories`).'
+            `to_version`, each `AGENTS`, `MCP_SERVER`, `GROUP_ROLE`, `POLICY_RULES`,
+            `METADATA`, `ACTIONS`, `PROFILES` or `DRY_RUN` (see the revision''s `categories`).'
         changes:
           type:
           - array
@@ -14850,6 +14961,18 @@ components:
           type: string
         created_by:
           type: string
+        deleted_mcp_servers:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/DeletedMcpServerResponse'
+          description: The entries of `mcp_server_ids` that were deleted (or are not
+            in this organization), each with the name the registry kept for it. A
+            policy that is not `ACTIVE` keeps a server after it is deleted, so it
+            still shows what the policy covered; it covers nothing for that server,
+            and activation drops it. Always empty for an `ACTIVE` policy, which holds
+            only live servers. `null` when the registry could not be read.
         id:
           type: string
         is_baseline:
@@ -18842,6 +18965,14 @@ components:
           maxLength: 100
           minLength: 1
           title: Signature
+        signatures:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ArtifactSignature'
+            type: array
+            maxItems: 4
+          - type: 'null'
+          title: Signatures
       additionalProperties: false
       type: object
       required:
@@ -18855,7 +18986,11 @@ components:
         \ signature itself. The CLI (internal/artifact)\nverifies `signature` over\
         \ the exact `manifest` bytes against its pinned\nper-`key_id` trusted-publisher\
         \ map before ever launching the artifact,\nand fails closed on an unknown\
-        \ key_id or a tampered manifest."
+        \ key_id or a tampered manifest.\n\n`signatures` carries additional (ML-DSA)\
+        \ signatures. Absent and empty mean\nthe same and are stored and served as\
+        \ absent, so a single-signed envelope\nkeeps exactly its old shape. Released\
+        \ CLIs reject unknown fields in the\nsync bundle, so the CLI sync bundle serves\
+        \ `signatures` only on sync\ncontract 4."
     SlotPinResponse:
       type: object
       required:
@@ -19370,7 +19505,15 @@ components:
 
               `restore_servers_unavailable`) or whose stored rules no longer validate
 
-              (409 `invalid_policy_rules`). The content of an `ARCHIVED` policy can''t
+              (409 `invalid_policy_rules`). Activating also removes any IdP group
+              the
+
+              rules name that no longer exists (recorded in the activation''s
+
+              revision), and refuses a non-Baseline policy that leaves no rule (409
+
+              `activation_rules_unavailable`). The content of an `ARCHIVED` policy
+              can''t
 
               be edited (409 `policy_archived`); restore it to `DRAFT` first. Sending
 
