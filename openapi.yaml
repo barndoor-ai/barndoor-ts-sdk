@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.47.0
+  version: 2.49.0
 paths:
   /api/registry/v1/servers:
     get:
@@ -2235,6 +2235,122 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/policy/v2/groups/{group_id}/access:
+    get:
+      tags:
+      - policy
+      summary: Get Group Access
+      description: "List the MCP servers and tools a group is granted directly \u2014\
+        \ by rules that name `group:<name>` or a starred role glob matching it. Grants\
+        \ every user gets (`*`) and grants through a member's other groups or roles\
+        \ are not included; use the user access view for one member's full picture.\
+        \ Each server lists one scope per ACTIVE policy whose active rules name the\
+        \ principal, with per-tool access resolved the way enforcement resolves it\
+        \ inside one policy. CEL conditions are not evaluated \u2014 affected tools\
+        \ are flagged `conditional`. When a server has both an all-agents scope and\
+        \ an agent-specific scope, the agent-specific policy takes precedence for\
+        \ its agents."
+      operationId: get_group_access
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Group Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: Page number (1-based)
+          default: 1
+          title: Page
+        description: Page number (1-based)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Number of items per page (max 100)
+          default: 10
+          title: Limit
+        description: Number of items per page (max 100)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrincipalAccessResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/policy/v2/users/{user_id}/access:
+    get:
+      tags:
+      - policy
+      summary: Get User Access
+      description: "List the MCP servers and tools a user can access, and what grants\
+        \ each: one of their roles or groups, a starred role glob that matches them,\
+        \ or the all-users grant (`*`). identity-service decides which users the caller\
+        \ may read: one it does not show the caller (another organization's) is 403,\
+        \ a missing or deactivated user 404. Each server lists one scope per ACTIVE\
+        \ policy whose active rules name the principal, with per-tool access resolved\
+        \ the way enforcement resolves it inside one policy. CEL conditions are not\
+        \ evaluated \u2014 affected tools are flagged `conditional`. When a server\
+        \ has both an all-agents scope and an agent-specific scope, the agent-specific\
+        \ policy takes precedence for its agents."
+      operationId: get_user_access
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: Page number (1-based)
+          default: 1
+          title: Page
+        description: Page number (1-based)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Number of items per page (max 100)
+          default: 10
+          title: Limit
+        description: Number of items per page (max 100)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrincipalAccessResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/identity/public/v1/users/roles-groups:
     get:
       tags:
@@ -2256,6 +2372,352 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrganizationRolesGroupsResponse'
+  /api/identity/public/v1/users:
+    get:
+      tags:
+      - identity
+      summary: List Users
+      description: 'List all users in the authenticated user''s organization.
+
+
+        Returns users with their profile data.
+
+        Only admins from the same organization can access this endpoint.
+
+        Optionally filter users by search term matching name or email, and by account
+        status.'
+      operationId: list_users
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Search users by name or email
+          title: Search
+        description: Search users by name or email
+      - name: sort_by
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - name
+            - platform_role
+            type: string
+          - type: 'null'
+          description: Column to sort on; default groups by invitation status with
+            caller pinned first.
+          title: Sort By
+        description: Column to sort on; default groups by invitation status with caller
+          pinned first.
+      - name: sort_dir
+        in: query
+        required: false
+        schema:
+          enum:
+          - asc
+          - desc
+          type: string
+          description: Sort direction.
+          default: asc
+          title: Sort Dir
+        description: Sort direction.
+      - name: include_deactivated
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: When true, include deactivated users in the response.
+          default: false
+          title: Include Deactivated
+        description: When true, include deactivated users in the response.
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - all
+            - active
+            - inactive
+            type: string
+          - type: 'null'
+          description: 'Filter by account status: ''all'' (active + deactivated),
+            ''active'' (can log in), or ''inactive'' (deactivated only). Takes precedence
+            over include_deactivated when provided.'
+          title: Status
+        description: 'Filter by account status: ''all'' (active + deactivated), ''active''
+          (can log in), or ''inactive'' (deactivated only). Takes precedence over
+          include_deactivated when provided.'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: Page number (1-based)
+          default: 1
+          title: Page
+        description: Page number (1-based)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Number of items per page (max 100)
+          default: 10
+          title: Limit
+        description: Number of items per page (max 100)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginationResponse_PublicUserResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/identity/public/v1/users/{user_id}:
+    get:
+      tags:
+      - identity
+      summary: Get User
+      description: 'Get a specific user by user ID.
+
+
+        Returns the user with full profile, organization data, roles, and the groups
+        they
+
+        belong to in the caller''s organization.
+
+        Only admins from the same organization can access this endpoint.'
+      operationId: get_user
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicUserDetailResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/identity/public/v1/groups:
+    get:
+      tags:
+      - identity
+      summary: List Groups
+      description: List the organization's groups.
+      operationId: list_groups
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Filter groups by name (case-insensitive)
+          title: Search
+        description: Filter groups by name (case-insensitive)
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - native
+            - scim
+            type: string
+          - type: 'null'
+          description: Only groups with this source
+          title: Source
+        description: Only groups with this source
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: Page number (1-based)
+          default: 1
+          title: Page
+        description: Page number (1-based)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Number of items per page (max 100)
+          default: 10
+          title: Limit
+        description: Number of items per page (max 100)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginationResponse_GroupResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/identity/public/v1/groups/{group_id}:
+    get:
+      tags:
+      - identity
+      summary: Get Group
+      description: Fetch one group. Ids outside the caller's org read as 404.
+      operationId: get_group
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Group Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/identity/public/v1/groups/{group_id}/members:
+    get:
+      tags:
+      - identity
+      summary: List Group Members
+      description: 'List a group''s members, shaped exactly like ``GET /users`` so
+        the UI renders both
+
+        with one table. Needs ``users:list`` as well as ``groups:read``: the rows
+        are user
+
+        records, so the users policy keeps governing who can see them.'
+      operationId: list_group_members
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Group Id
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Search members by name or email
+          title: Search
+        description: Search members by name or email
+      - name: sort_by
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - name
+            - platform_role
+            type: string
+          - type: 'null'
+          description: Column to sort on.
+          title: Sort By
+        description: Column to sort on.
+      - name: sort_dir
+        in: query
+        required: false
+        schema:
+          enum:
+          - asc
+          - desc
+          type: string
+          description: Sort direction.
+          default: asc
+          title: Sort Dir
+        description: Sort direction.
+      - name: status
+        in: query
+        required: false
+        schema:
+          enum:
+          - all
+          - active
+          - inactive
+          type: string
+          description: Filter by account status. Deactivated users keep their memberships.
+          default: all
+          title: Status
+        description: Filter by account status. Deactivated users keep their memberships.
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          description: Page number (1-based)
+          default: 1
+          title: Page
+        description: Page number (1-based)
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Number of items per page (max 100)
+          default: 10
+          title: Limit
+        description: Number of items per page (max 100)
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginationResponse_PublicUserResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/identity/public/v1/idp/connection:
     get:
       tags:
@@ -4515,9 +4977,10 @@ paths:
                 $ref: '#/components/schemas/DlpErrorResponse'
         '409':
           description: An `ACTIVE` policy's server already belongs to another policy
-            (`mcp_server_already_assigned`), the name is taken, or `status` was sent
-            while policy drafts and lifecycle are not enabled for the organization
-            (`policies_v2_not_enabled`)
+            (`mcp_server_already_assigned`), a listed MCP server was deleted or isn't
+            registered in the organization (`restore_servers_unavailable`), the name
+            is taken, or `status` was sent while policy drafts and lifecycle are not
+            enabled for the organization (`policies_v2_not_enabled`)
           content:
             application/json:
               schema:
@@ -4534,7 +4997,8 @@ paths:
                 $ref: '#/components/schemas/DlpErrorResponse'
         '503':
           description: Selected agents could not be checked against the agent directory
-            (no `code`); retry
+            (no `code`), or the registry server lookup failed (`dependency_unavailable`);
+            retry
           content:
             application/json:
               schema:
@@ -4637,7 +5101,8 @@ paths:
             (`mcp_server_already_assigned`), or the name is taken; or, with `status`:
             `policies_v2_not_enabled` (policy drafts and lifecycle are not enabled
             for the organization), `invalid_status_transition`, `restore_servers_unavailable`,
-            `invalid_policy_rules`; or, editing content, `policy_archived`'
+            `invalid_policy_rules`; or, editing content, `policy_archived`, or `restore_servers_unavailable`
+            when the update adds a deleted or unregistered MCP server'
           content:
             application/json:
               schema:
@@ -4651,8 +5116,8 @@ paths:
                 $ref: '#/components/schemas/DlpErrorResponse'
         '503':
           description: Selected agents could not be checked against the agent directory
-            (no `code`), or, when activating, the registry could not be read (`dependency_unavailable`);
-            retry
+            (no `code`), or, when activating or when an update adds servers, the registry
+            could not be read (`dependency_unavailable`); retry
           content:
             application/json:
               schema:
@@ -7997,6 +8462,86 @@ components:
       - principal_arn
       - external_id
       type: object
+    AccessPrincipal:
+      properties:
+        kind:
+          type: string
+          enum:
+          - group
+          - user
+          title: Kind
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+          description: Group display name; null for users.
+        entries:
+          items:
+            type: string
+          type: array
+          title: Entries
+          description: 'The policy principal entries evaluated: `group:<name>` for
+            a group. For a user, `*`, the user''s `role:<name>` and `group:<name>`
+            entries this organization''s policies name, and any starred role glob
+            (`group:eng-*`) from those policies that matches the user.'
+      type: object
+      required:
+      - kind
+      - id
+      - entries
+      title: AccessPrincipal
+    AccessScope:
+      properties:
+        policy_id:
+          type: string
+          format: uuid
+          title: Policy Id
+        policy_name:
+          type: string
+          title: Policy Name
+        granted_by:
+          items:
+            type: string
+          type: array
+          title: Granted By
+          description: 'The principal entries whose rules produced this scope: `group:<name>`,
+            `role:<name>`, a starred role glob such as `group:eng-*`, or `*` (all
+            users).'
+        agents:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/AgentRef'
+            type: array
+          - type: 'null'
+          title: Agents
+          description: Agents this policy applies to; null means every agent. When
+            a server has both, the agent-specific policy takes precedence for its
+            agents.
+        all_tools:
+          anyOf:
+          - $ref: '#/components/schemas/ToolAccess'
+          - type: 'null'
+          description: Access to every tool not listed in `tools`, from a `*` action;
+            null if none.
+        tools:
+          items:
+            $ref: '#/components/schemas/ToolAccess'
+          type: array
+          title: Tools
+          description: Per-tool access, sorted by tool name.
+      type: object
+      required:
+      - policy_id
+      - policy_name
+      - granted_by
+      - agents
+      title: AccessScope
+      description: What one ACTIVE policy grants the principal on a server.
     AddOrganizationDomainRequest:
       properties:
         domain:
@@ -8154,6 +8699,21 @@ components:
       title: AgentPolicyCounts
       description: Policy counts keyed by agent ID, plus a count for unscoped (all-agent)
         policies.
+    AgentRef:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+          description: Agent display name; null if the agent no longer exists.
+      type: object
+      required:
+      - id
+      title: AgentRef
     AgentRuntimeCapabilities:
       type: object
       description: 'The normalized capability contract compiled by barndoor-cli into
@@ -9644,7 +10204,8 @@ components:
       description: 'A channel and its subscriptions. Secrets (webhook signing secret,
         slack bot token) live
 
-        in OpenBao and are never surfaced here except as a one-time reveal via ``signing_secret``,
+        in the secret store and are never surfaced here except as a one-time reveal
+        via ``signing_secret``,
 
         populated only on the response to the request that just generated it (webhook
         create or
@@ -10077,7 +10638,8 @@ components:
       description: "Every column of `llm_gw.connections`, plus one derived field.\n\
         \nSerialized straight to the admin API \u2014 there is no separate response\
         \ type,\nwhich is safe because no column here holds key material. `secret_path`\
-        \ is a\npointer into OpenBao; `key_last4` is four characters of a tail (BCP-3821)."
+        \ is a\npointer into the secret store; `key_last4` is four characters of a\
+        \ tail (BCP-3821)."
     ConnectionErrorReason:
       type: string
       enum:
@@ -11052,17 +11614,21 @@ components:
           - 'null'
           format: double
           description: 'Per-million-tokens rate billed for prompt-cache reads. Omit
-            to
+            it (or
 
-            inherit the Barndoor default (or leave NULL if the default has
+            send null) to store no rate: cache reads on this price then bill at
 
-            none, in which case the cost calculator falls back to the full
+            its full input rate. An omitted rate does not inherit the Barndoor
 
-            input rate). Storing NULL preserves the "no override" semantics
+            default, because this price, not the default, is the one that
 
-            so a future seeder update can repopulate the default rate without
+            matches. To keep Barndoor''s cache rate, send it. Barndoor''s rates
 
-            the org row blocking it.'
+            replace the stored value only for an `auto` price (background sync)
+
+            or a `tracking` price (when an admin syncs it); a `pinned` price
+
+            keeps it.'
         cache_write_cost_per_million_tokens:
           type:
           - number
@@ -11556,15 +12122,14 @@ components:
             $ref: '#/components/schemas/CustomDetectionTypeResponse'
     DefaultModelAccess:
       type: string
-      description: "Org-wide posture for model access (BCP-3887).\n\nAnswers \"what\
-        \ happens to a route that no applicable policy mentions?\" \u2014\ndistinct\
-        \ from the policies themselves, which answer \"who may use what\".\n\n[`Allow`](Self::Allow)\
-        \ is the historical behaviour and the `Default`. That\ndefault is not cosmetic:\
-        \ `governance_config` holds a row only for orgs that\nhave already changed\
-        \ some governance setting, so [`GovernanceConfigDb::get`]\nreturns `GovernanceConfig::default()`\
-        \ for most orgs and this enum decides\ntheir posture. It must agree with the\
-        \ column default in\n`V70__default_model_access.sql`; `default_matches_column_default`\
-        \ pins that."
+      description: 'Organization-wide model access posture.
+
+
+        Always `deny`: a model or route is usable only when an applicable
+
+        allowlist model access policy grants it. `allow` is a retired value that
+
+        the API rejects. Requests may omit this field; an omitted value means `deny`.'
       enum:
       - allow
       - deny
@@ -11924,9 +12489,7 @@ components:
           title: Automatic
           description: 'The mode server create selects with `credential_mode: auto`:
             `cimd` when the provider accepts Barndoor''s client ID metadata document,
-            else `dcr` when it has a registration endpoint, else `manual`. Depends
-            on the organization''s rollout of the metadata document, so it can differ
-            between organizations for the same directory.'
+            else `dcr` when it has a registration endpoint, else `manual`.'
         managed:
           type: boolean
           title: Managed
@@ -12918,6 +13481,73 @@ components:
             \ config bodies written before this field existed\n\u2014 every current\
             \ Terraform config and API client \u2014 keep deserialising,\nand keep\
             \ meaning \"off\"."
+    GroupMembershipRef:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+          description: Use as `group:<display_name>` in a policy rule's `roles_groups`.
+        source:
+          type: string
+          enum:
+          - native
+          - scim
+          title: Source
+      type: object
+      required:
+      - id
+      - display_name
+      - source
+      title: GroupMembershipRef
+      description: One group a user belongs to, as listed on the user's detail.
+    GroupResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        member_count:
+          type: integer
+          title: Member Count
+        source:
+          type: string
+          enum:
+          - native
+          - scim
+          title: Source
+          description: '''native'' if created and managed in Barndoor, ''scim'' once
+            an IdP has written it through SCIM'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - display_name
+      - description
+      - member_count
+      - source
+      - created_at
+      - updated_at
+      title: GroupResponse
+      description: One group. Shape is identical for list items, create and detail.
     GuardrailPolicyRef:
       type: object
       required:
@@ -15097,7 +15727,7 @@ components:
           - string
           - 'null'
           description: Org default for tables no catalog-aware SQL rule covers. Absent
-            when never set, which means `allow`.
+            when never set, which means `block`.
         created_at:
           type: string
         enabled:
@@ -15341,6 +15971,22 @@ components:
       - data
       - pagination
       title: PaginationResponse[ApplicationResponse]
+    PaginationResponse_GroupResponse_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/GroupResponse'
+          type: array
+          title: Data
+          description: Array of items for current page
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+          description: Pagination metadata
+      type: object
+      required:
+      - data
+      - pagination
+      title: PaginationResponse[GroupResponse]
     PaginationResponse_MCPServerDirectoryReadWithServers_:
       properties:
         data:
@@ -15405,6 +16051,22 @@ components:
       - data
       - pagination
       title: PaginationResponse[PolicySummary]
+    PaginationResponse_PublicUserResponse_:
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/PublicUserResponse'
+          type: array
+          title: Data
+          description: Array of items for current page
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+          description: Pagination metadata
+      type: object
+      required:
+      - data
+      - pagination
+      title: PaginationResponse[PublicUserResponse]
     PaginationResponse_ServerListResponse_:
       properties:
         data:
@@ -16245,6 +16907,26 @@ components:
       - tracking
       - pinned
       - auto
+    PrincipalAccessResponse:
+      properties:
+        principal:
+          $ref: '#/components/schemas/AccessPrincipal'
+        data:
+          items:
+            $ref: '#/components/schemas/ServerAccess'
+          type: array
+          title: Data
+          description: Servers on this page, sorted by name.
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+      type: object
+      required:
+      - principal
+      - data
+      - pagination
+      title: PrincipalAccessResponse
+      description: MCP servers and tools a group or user is granted, one page of servers
+        at a time.
     PrincipalJson:
       type: object
       required:
@@ -16300,7 +16982,13 @@ components:
       - mcp
       - sse
       title: Protocol
-      description: Protocol enum for MCP server communication.
+      description: 'Transport the platform uses to reach an MCP server.
+
+
+        `mcp` is Streamable HTTP.
+
+        `sse` is the retired legacy HTTP+SSE transport (BCP-6564): existing entries
+        still read, but no entry can be created or updated with it.'
     Provider:
       allOf:
       - $ref: '#/components/schemas/ChangeAttribution'
@@ -16553,6 +17241,142 @@ components:
               - azure_content_safety
       description: "Tagged response \u2014 the `\"provider\"` field in JSON identifies\
         \ the variant."
+    PublicUserDetailResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        email:
+          type: string
+          title: Email
+        roles:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Roles
+          description: Barndoor platform roles in the caller's organization, e.g.
+            `admin`.
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          title: Status
+          description: '''inactive'' once the user is deactivated.'
+        invitation_status:
+          anyOf:
+          - type: string
+            enum:
+            - invited
+            - expired
+          - type: 'null'
+          title: Invitation Status
+          description: Set while the user's invitation to the organization is pending
+            or expired.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        deleted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Deleted At
+        group_memberships:
+          items:
+            $ref: '#/components/schemas/GroupMembershipRef'
+          type: array
+          title: Group Memberships
+          description: Active groups the user is a member of in the caller's organization.
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - status
+      - created_at
+      - updated_at
+      title: PublicUserDetailResponse
+    PublicUserResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        email:
+          type: string
+          title: Email
+        roles:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Roles
+          description: Barndoor platform roles in the caller's organization, e.g.
+            `admin`.
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+          title: Status
+          description: '''inactive'' once the user is deactivated.'
+        invitation_status:
+          anyOf:
+          - type: string
+            enum:
+            - invited
+            - expired
+          - type: 'null'
+          title: Invitation Status
+          description: Set while the user's invitation to the organization is pending
+            or expired.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        deleted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Deleted At
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - status
+      - created_at
+      - updated_at
+      title: PublicUserResponse
+      description: "A user as the public API returns it: only what belongs to the\
+        \ caller's organization.\n\nThe portal's ``UserResponse`` also carries every\
+        \ organization the user belongs to,\nthe realm-wide ``groups`` and ``idp_roles``\
+        \ columns and the raw ``profile`` \u2014 fine for\nthe admin console, but\
+        \ for a member of several organizations that is another tenant's\ndata, so\
+        \ none of it is published (BCP-6576). Group memberships come from\n``group_memberships``\
+        \ on the single-user read; a user's effective policy principals\ncome from\
+        \ policy-service's ``GET /v2/users/{user_id}/access``."
     PublishBlocker:
       type: string
       enum:
@@ -17323,6 +18147,27 @@ components:
       - agent
       - role
       - group
+    ServerAccess:
+      properties:
+        mcp_server_id:
+          type: string
+          title: Mcp Server Id
+        mcp_server_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mcp Server Name
+          description: Null if the server no longer exists.
+        scopes:
+          items:
+            $ref: '#/components/schemas/AccessScope'
+          type: array
+          title: Scopes
+      type: object
+      required:
+      - mcp_server_id
+      - scopes
+      title: ServerAccess
     ServerConnectionResponse:
       properties:
         id:
@@ -17535,6 +18380,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/ConnectionHealth'
           - type: 'null'
+        connected_account_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Connected Account Email
         url:
           anyOf:
           - type: string
@@ -17628,6 +18478,7 @@ components:
       - connection_error_reason
       - connection_error_detail
       - connection_health
+      - connected_account_email
       - url
       - proxy_url
       - can_manage_policies
@@ -17805,6 +18656,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/ConnectionHealth'
           - type: 'null'
+        connected_account_email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Connected Account Email
         url:
           anyOf:
           - type: string
@@ -17905,6 +18761,7 @@ components:
       - connection_error_reason
       - connection_error_detail
       - connection_health
+      - connected_account_email
       - url
       - proxy_url
       - can_manage_policies
@@ -18160,6 +19017,44 @@ components:
             returned.
         org_id:
           type: string
+    ToolAccess:
+      properties:
+        tool:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tool
+          description: Tool name as the MCP server exposes it. Null on `all_tools`,
+            which covers every tool not listed by name.
+        access:
+          type: string
+          enum:
+          - always_allow
+          - needs_approval
+          - denied
+          title: Access
+          description: '`always_allow`: callable without confirmation. `needs_approval`:
+            callable after per-call human confirmation. `denied`: an explicit deny
+            rule blocks it. A tool no rule mentions is not listed (blocked by default).'
+        conditional:
+          type: boolean
+          title: Conditional
+          description: True when a rule deciding this tool carries a CEL condition,
+            so the outcome depends on the request.
+        pattern:
+          type: boolean
+          title: Pattern
+          description: True when `tool` is a glob from a rule (`Get_*`, `**_issue`)
+            covering every tool it matches. Tools listed by name are already resolved
+            with every rule that matches them.
+          default: false
+      type: object
+      required:
+      - access
+      - conditional
+      title: ToolAccess
+      description: How one tool (or every tool, for ``all_tools``) resolves for the
+        principal.
     TrafficType:
       type: string
       enum:
@@ -18763,8 +19658,8 @@ components:
           - 'null'
           description: 'Org default for tables no catalog-aware SQL rule covers: `allow`,
             `block` or `observe`. Omit (or send `null`) to keep the stored value;
-            once set it cannot be cleared, so set `allow` to undo it. Ignored unless
-            the catalog SQL controls feature is enabled for the organization.'
+            once set it cannot be cleared, so set `block` to return to the default.
+            Ignored unless the catalog SQL controls feature is enabled for the organization.'
         enabled:
           type:
           - boolean
@@ -18840,11 +19735,12 @@ components:
           - number
           - 'null'
           format: double
-          description: 'Update prompt-cache rates. Same NULL semantics as
+          description: 'Update prompt-cache rates. Omitted = leave the existing value
+            alone;
 
-            `CreatePricingRequest`: omitted = leave existing value alone;
+            JSON `null` = store no rate, so those tokens bill at the input rate
 
-            JSON `null` = explicitly clear the override.'
+            (see `CreatePricingRequest`).'
         cache_write_cost_per_million_tokens:
           type:
           - number
