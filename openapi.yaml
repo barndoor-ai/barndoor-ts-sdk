@@ -2893,7 +2893,7 @@ paths:
         \ mapper if one is still\npresent, so a stale FORCE-sync mapper can't keep\
         \ granting admin at SSO after this\ncall changes the authoritative DB row\
         \ (see\n``GroupRoleMappingService.update_legacy_idp_config``).\n\nRequires\
-        \ admin or superadmin role."
+        \ the ``update`` action on the ``idp`` resource."
       operationId: update_idp_config
       requestBody:
         content:
