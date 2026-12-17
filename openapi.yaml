@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.52.1
+  version: 2.53.0
 paths:
   /api/registry/v1/servers:
     get:
@@ -5418,6 +5418,255 @@ paths:
                 $ref: '#/components/schemas/DlpErrorResponse'
         '422':
           description: Invalid id, or `include_snapshots` is not a boolean (`invalid_query`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+  /api/dlp/admin/v1/metadata-policies:
+    get:
+      tags:
+      - dlp
+      summary: List the organization's metadata policies
+      operationId: list_metadata_policies
+      responses:
+        '200':
+          description: Metadata policies, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataPoliciesResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '403':
+          description: Caller lacks a tenant-admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '409':
+          description: Metadata policies are not enabled for the organization yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+    post:
+      tags:
+      - dlp
+      summary: Create the metadata policy for an MCP server
+      operationId: create_metadata_policy
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMetadataPolicyRequest'
+        required: true
+      responses:
+        '201':
+          description: The created metadata policy, its rules with ids
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataPolicyResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '403':
+          description: Caller lacks a tenant-admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '409':
+          description: The server already has a metadata policy (the message names
+            its id); a `rule_id` that is not one of this policy's rules; metadata
+            policies are not enabled for the organization yet; target-resource lookup
+            metadata is unavailable, incomplete, or invalid; a rule names an `@mcp.*`
+            signal that no tool on the server publishes, or the tool catalog is unavailable
+            to check it (except a target-resource or typed rule's own signal, which
+            then falls back to its stored lookup recipe); or a catalog rule targets
+            a server that declares no SQL tool
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '422':
+          description: A rule that is not a metadata rule, more than 50 rules, a malformed
+            or repeated `rule_id`, invalid rules, a `name` that is blank, over 120
+            characters or contains a control character, a policy with no rule, name
+            or override, or (when catalog SQL controls are enabled for the organization)
+            a `catalog_unlisted_table_action` other than `allow`, `block` or `observe`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '503':
+          description: The DLP tool-catalog integration or the registry is unavailable
+            for a rule that needs it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+  /api/dlp/admin/v1/metadata-policies/{id}:
+    get:
+      tags:
+      - dlp
+      summary: Fetch one metadata policy
+      operationId: get_metadata_policy
+      parameters:
+      - name: id
+        in: path
+        description: Identifier, a UUID
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The metadata policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataPolicyResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '403':
+          description: Caller lacks a tenant-admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '404':
+          description: No such metadata policy in this organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '409':
+          description: Metadata policies are not enabled for the organization yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+    put:
+      tags:
+      - dlp
+      summary: Replace a metadata policy's rules
+      operationId: replace_metadata_policy
+      parameters:
+      - name: id
+        in: path
+        description: Identifier, a UUID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceMetadataPolicyRequest'
+        required: true
+      responses:
+        '200':
+          description: The updated metadata policy, its rules with ids
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetadataPolicyResponse'
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '403':
+          description: Caller lacks a tenant-admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '404':
+          description: No such metadata policy in this organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '409':
+          description: A `rule_id` that is not one of this policy's rules; metadata
+            policies are not enabled for the organization yet; target-resource lookup
+            metadata is unavailable, incomplete, or invalid; a rule names an `@mcp.*`
+            signal that no tool on the server publishes, or the tool catalog is unavailable
+            to check it (except a target-resource or typed rule's own signal, which
+            then falls back to its stored lookup recipe); or a catalog rule targets
+            a server that declares no SQL tool
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '422':
+          description: A rule that is not a metadata rule, more than 50 rules, a malformed
+            or repeated `rule_id`, invalid rules, a `name` that is blank, over 120
+            characters or contains a control character, a policy left with no rule,
+            name or override, or (when catalog SQL controls are enabled for the organization)
+            a `catalog_unlisted_table_action` other than `allow`, `block` or `observe`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '503':
+          description: The DLP tool-catalog integration or the registry is unavailable
+            for a rule that needs it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+    delete:
+      tags:
+      - dlp
+      summary: Delete a metadata policy
+      description: Removes the server's metadata rules, name and unlisted-table override.
+        Its field rules stay; a field-control policy left with no rule is deleted
+        too.
+      operationId: delete_metadata_policy
+      parameters:
+      - name: id
+        in: path
+        description: Identifier, a UUID
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '403':
+          description: Caller lacks a tenant-admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '404':
+          description: No such metadata policy in this organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DlpErrorResponse'
+        '409':
+          description: Metadata policies are not enabled for the organization yet
           content:
             application/json:
               schema:
@@ -11304,6 +11553,38 @@ components:
               enabled for the organization; omit it there.'
           - type: 'null'
       additionalProperties: false
+    CreateMetadataPolicyRequest:
+      type: object
+      required:
+      - mcp_server_id
+      - rules
+      properties:
+        catalog_unlisted_table_action:
+          type:
+          - string
+          - 'null'
+          description: 'This server''s override for tables no catalog-aware SQL rule
+            covers: `allow`, `block` or `observe`; omit or `null` for the organization
+            default. Ignored unless catalog SQL controls are enabled for the organization.'
+        mcp_server_id:
+          type: string
+          description: The MCP server this policy covers. A server has at most one
+            metadata policy.
+        name:
+          type:
+          - string
+          - 'null'
+          description: Shown in the Data Control Center. Trimmed; 1 to 120 characters.
+            Omit or `null` for none.
+          maxLength: 120
+        rules:
+          type: array
+          items:
+            type: object
+          description: 'Metadata rules, in the order they apply: each has `tool` `"*"`
+            and at least one `when` condition. At most 50. Rules come back with a
+            server-made `rule_id`; a rule''s own `id` key, if any, is ordinary content.'
+      additionalProperties: false
     CreateModelAccessRequest:
       type: object
       required:
@@ -15109,6 +15390,86 @@ components:
           type:
           - string
           - 'null'
+    MetadataPoliciesResponse:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetadataPolicyResponse'
+    MetadataPolicyResponse:
+      type: object
+      required:
+      - id
+      - org_id
+      - mcp_server_id
+      - enabled
+      - rules
+      - version
+      - field_control_policy_id
+      - created_by
+      - updated_by
+      - created_at
+      - updated_at
+      properties:
+        catalog_unlisted_table_action:
+          type:
+          - string
+          - 'null'
+          description: This server's override for tables no catalog-aware SQL rule
+            covers. Absent when not set, which means the organization default applies.
+        created_at:
+          type: string
+        created_by:
+          type: string
+        enabled:
+          type: boolean
+          description: Whether the server's DLP controls are on. Shared with its field-control
+            policy for now, so set it there (`PUT /field-control-policies/{id}`).
+        field_control_policy_id:
+          type: string
+          description: The server's field-control policy, which holds these rules
+            until the field-control API stops carrying them.
+        id:
+          type: string
+        mcp_server_deleted:
+          type:
+          - boolean
+          - 'null'
+          description: Whether the MCP server was deleted from the organization, which
+            leaves this policy unused. Set on list and get only, and absent when it
+            could not be determined.
+        mcp_server_id:
+          type: string
+        mcp_server_name:
+          type:
+          - string
+          - 'null'
+          description: The MCP server's name. Set on list and get only, and absent
+            when the server is unknown.
+        name:
+          type:
+          - string
+          - 'null'
+          description: '`null` until an admin names it.'
+        org_id:
+          type: string
+        rules:
+          type: array
+          items:
+            type: object
+          description: The metadata rules in the order they apply, each with its server-made
+            `rule_id` (always shown on these routes).
+        updated_at:
+          type: string
+        updated_by:
+          type: string
+        version:
+          type: integer
+          format: int32
+          description: Bumps on every write.
     ModelAccessTarget:
       oneOf:
       - type: object
@@ -17716,6 +18077,34 @@ components:
         ok:
           type: boolean
           description: Always true.
+    ReplaceMetadataPolicyRequest:
+      type: object
+      required:
+      - rules
+      properties:
+        catalog_unlisted_table_action:
+          type:
+          - string
+          - 'null'
+          description: '`allow`, `block` or `observe`; `null` clears it back to the
+            organization default. Omit to keep the stored value. Ignored unless catalog
+            SQL controls are enabled for the organization.'
+        name:
+          type:
+          - string
+          - 'null'
+          description: Trimmed; 1 to 120 characters. Omit to keep the stored name;
+            `null` clears it.
+          maxLength: 120
+        rules:
+          type: array
+          items:
+            type: object
+          description: The policy's whole new rule list, in order. Send each kept
+            rule back with its `rule_id`; a rule sent without one keeps the `rule_id`
+            of an identical stored rule, else gets a new one. A `rule_id` that isn't
+            one of this policy's rules is a 409.
+      additionalProperties: false
     ResolvedProtectionResponse:
       type: object
       required:
