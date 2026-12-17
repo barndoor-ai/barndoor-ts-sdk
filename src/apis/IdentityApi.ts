@@ -922,7 +922,7 @@ export class IdentityApi extends runtime.BaseAPI {
     }
 
     /**
-     * Get all unique roles and groups across all users in the organization.  Returns aggregated lists of all roles and groups that are assigned to any user in the authenticated user\'s organization. Only users with permission to list users can access this endpoint.
+     * Get the organization\'s assignable roles and its members\' groups.  Roles are the organization\'s full `identity.role` set (global and org-owned), independent of whether any member currently holds one; groups are the union across the organization\'s members (BCP-6896). Only users with permission to list users can access this endpoint.
      * Get Organization Roles Groups
      */
     async listRolesAndGroupsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<OrganizationRolesGroupsResponse>> {
@@ -933,7 +933,7 @@ export class IdentityApi extends runtime.BaseAPI {
     }
 
     /**
-     * Get all unique roles and groups across all users in the organization.  Returns aggregated lists of all roles and groups that are assigned to any user in the authenticated user\'s organization. Only users with permission to list users can access this endpoint.
+     * Get the organization\'s assignable roles and its members\' groups.  Roles are the organization\'s full `identity.role` set (global and org-owned), independent of whether any member currently holds one; groups are the union across the organization\'s members (BCP-6896). Only users with permission to list users can access this endpoint.
      * Get Organization Roles Groups
      */
     async listRolesAndGroups(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<OrganizationRolesGroupsResponse> {
