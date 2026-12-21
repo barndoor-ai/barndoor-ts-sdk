@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.53.0
+  version: 2.54.0
 paths:
   /api/registry/v1/servers:
     get:
@@ -2550,6 +2550,7 @@ paths:
           - enum:
             - native
             - scim
+            - claim
             type: string
           - type: 'null'
           description: Only groups with this source
@@ -13890,6 +13891,7 @@ components:
           enum:
           - native
           - scim
+          - claim
           title: Source
       type: object
       required:
@@ -13920,9 +13922,11 @@ components:
           enum:
           - native
           - scim
+          - claim
           title: Source
           description: '''native'' if created and managed in Barndoor, ''scim'' once
-            an IdP has written it through SCIM'
+            an IdP has written it through SCIM, ''claim'' if created from the groups
+            claim of an IdP sign-in (members follow each sign-in)'
         created_at:
           type: string
           format: date-time
