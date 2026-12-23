@@ -18755,7 +18755,9 @@ components:
             added without breaking clients: treat a value you do not recognize as
             null and fall back to the reason. `replaced_by_newer_sign_in` (reason
             `reauthorization_required`): another connection signed in with the same
-            provider account, and the provider kept only the newer sign-in.'
+            provider account, and the provider kept only the newer sign-in. `sign_in_server_changed`
+            (reason `reauthorization_required`): an administrator moved the server
+            to a different sign-in server, which needs its own sign-in.'
       type: object
       required:
       - id
@@ -18893,7 +18895,9 @@ components:
             added without breaking clients: treat a value you do not recognize as
             null and fall back to the reason. `replaced_by_newer_sign_in` (reason
             `reauthorization_required`): another connection signed in with the same
-            provider account, and the provider kept only the newer sign-in.'
+            provider account, and the provider kept only the newer sign-in. `sign_in_server_changed`
+            (reason `reauthorization_required`): an administrator moved the server
+            to a different sign-in server, which needs its own sign-in.'
         connection_health:
           anyOf:
           - $ref: '#/components/schemas/ConnectionHealth'
@@ -19169,7 +19173,9 @@ components:
             added without breaking clients: treat a value you do not recognize as
             null and fall back to the reason. `replaced_by_newer_sign_in` (reason
             `reauthorization_required`): another connection signed in with the same
-            provider account, and the provider kept only the newer sign-in.'
+            provider account, and the provider kept only the newer sign-in. `sign_in_server_changed`
+            (reason `reauthorization_required`): an administrator moved the server
+            to a different sign-in server, which needs its own sign-in.'
         connection_health:
           anyOf:
           - $ref: '#/components/schemas/ConnectionHealth'
