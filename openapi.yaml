@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.54.0
+  version: 2.55.0
 paths:
   /api/registry/v1/servers:
     get:
@@ -3145,17 +3145,16 @@ paths:
       summary: Create or update a notification channel
       description: "Upserts one channel and **replaces** its subscription set.\n\n\
         Without `id`, the channel is keyed on its type's natural identity, so an identical\
-        \ call is idempotent rather than duplicating: `email` by address, `webhook`\
-        \ by URL, `slack` by channel id, personal types by (organization, type, caller).\
-        \ With `id` it is an authoritative edit of that row \u2014 the only way to\
-        \ update a `teams` channel, whose natural identity is a secret URL.\n\n`subscriptions`\
-        \ is replaced wholesale, not merged: send the complete desired set, and expect\
-        \ an omitted list to unsubscribe the channel from everything.\n\nCreating\
-        \ a `webhook` channel reveals its signing secret in `signing_secret` ONCE;\
-        \ it is not readable afterwards. The secret is only generated when the row\
-        \ is new, so a retried create that lands after the first succeeded returns\
-        \ `signing_secret: null`. If you need a secret and got `null`, call `POST\
-        \ /channels/{channel_id}/regenerate-secret`."
+        \ call is idempotent: `email` by address, `webhook` by URL, `slack` by channel\
+        \ id, personal types by (organization, type, caller). With `id` it is an authoritative\
+        \ edit of that row \u2014 the only way to update a `teams` channel, whose\
+        \ natural identity is a secret URL.\n\n`create_only: true` (without `id`;\
+        \ `422` with it) never overwrites: if a channel already uses the destination\
+        \ you get `409` with `existing_channel_id`, and nothing changes.\n\n`subscriptions`\
+        \ is replaced wholesale, not merged: send the complete desired set; an omitted\
+        \ list unsubscribes the channel from everything.\n\nCreating a `webhook` reveals\
+        \ its signing secret in `signing_secret` ONCE. It is only generated for a\
+        \ new row, so a retried create returns `null`; then call `POST /channels/{channel_id}/regenerate-secret`."
       operationId: upsert_alert_channel
       requestBody:
         content:
@@ -3176,6 +3175,9 @@ paths:
           description: Authenticated, but not permitted to manage this channel.
         '404':
           description: '`id` was supplied but names no channel in the caller''s organization.'
+        '409':
+          description: '`create_only` was true and a channel already uses this destination;
+            `existing_channel_id` names it. Nothing was changed.'
         '422':
           description: "The body violates the rules for its `type` \u2014 a missing\
             \ or forbidden destination field, a duplicated `alert_type`, or a webhook/Teams\
@@ -10688,6 +10690,15 @@ components:
             \ **Replaces** the channel's existing set \u2014 an omitted or empty list\
             \ unsubscribes it from everything. At most one entry per alert type; duplicates\
             \ are a `422`."
+        create_only:
+          type: boolean
+          title: Create Only
+          description: Opt-in guard against overwriting. When `true` and a channel
+            already uses this destination, the request is a `409` carrying `existing_channel_id`
+            and nothing is changed, instead of the default create-or-update that overwrites
+            `enabled`, `label` and `subscriptions`. A success is always a create.
+            Cannot be combined with `id` (`422`).
+          default: false
       type: object
       required:
       - type
