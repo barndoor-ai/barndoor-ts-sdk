@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Barndoor.ai Public API
   description: Unified public API specification for Barndoor.ai platform
-  version: 2.55.0
+  version: 2.56.0
 paths:
   /api/registry/v1/servers:
     get:
@@ -1648,6 +1648,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
           title: Policy Id
       responses:
         '200':
@@ -1686,6 +1687,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
           title: Policy Id
       requestBody:
         required: true
@@ -1722,6 +1724,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
           title: Policy Id
       responses:
         '201':
@@ -1749,6 +1752,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
           title: Policy Id
       - name: q
         in: query
@@ -1826,18 +1830,21 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
           title: Policy Id
       - name: from
         in: query
         required: true
         schema:
           type: string
+          format: uuid
           title: From
       - name: to
         in: query
         required: true
         schema:
           type: string
+          format: uuid
           title: To
       responses:
         '200':
@@ -1865,12 +1872,14 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
           title: Policy Id
       - name: revision_id
         in: path
         required: true
         schema:
           type: string
+          format: uuid
           title: Revision Id
       responses:
         '200':
@@ -2203,9 +2212,7 @@ paths:
 
         query and raising an unhandled ``asyncpg.DataError`` (=> 500) against a
 
-        UUID column. This is deliberately stricter than ``admin_v2``''s
-
-        plain-``str`` path-param convention.'
+        UUID column.'
       operationId: acknowledge_policy_impact
       parameters:
       - name: policy_id
@@ -20935,6 +20942,7 @@ components:
         exclude_policy_id:
           anyOf:
           - type: string
+            format: uuid
           - type: 'null'
           title: Exclude Policy Id
           description: Policy ID to exclude from validation (for edit mode)
