@@ -18968,8 +18968,9 @@ components:
             request that did not name `credential_mode`, so Barndoor cannot tell which.
             It changes when an update stores a client whose source is known: managed
             credentials, a client Barndoor registers, or a new client ID sent with
-            `credential_mode: manual`. `none`: the server holds no OAuth client (not
-            yet configured, or its provider does not use OAuth).'
+            `credential_mode: manual`. A new client ID sent without a secret, where
+            the stored secret is kept, keeps the stored mode. `none`: the server holds
+            no OAuth client (not yet configured, or its provider does not use OAuth).'
         uses_cimd:
           type: boolean
           title: Uses Cimd
@@ -19253,8 +19254,9 @@ components:
             request that did not name `credential_mode`, so Barndoor cannot tell which.
             It changes when an update stores a client whose source is known: managed
             credentials, a client Barndoor registers, or a new client ID sent with
-            `credential_mode: manual`. `none`: the server holds no OAuth client (not
-            yet configured, or its provider does not use OAuth).'
+            `credential_mode: manual`. A new client ID sent without a secret, where
+            the stored secret is kept, keeps the stored mode. `none`: the server holds
+            no OAuth client (not yet configured, or its provider does not use OAuth).'
         uses_cimd:
           type: boolean
           title: Uses Cimd
